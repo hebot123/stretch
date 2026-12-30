@@ -1,6 +1,8 @@
-// Stretch images - place your images in images/stretches/ folder
-// The app will look for: images/stretches/{image-id}.jpg
-const STRETCH_IMAGE_PATH = 'images/stretches/';
+// Stretch images. Drop raw drawings in images/stretches/{image-id}.png, then run
+// tools/normalize_stretches.py to re-ink them in the house style. The app shows
+// the re-inked copy, or the raw drawing if it has not been processed yet.
+const STRETCH_IMAGE_PATH = 'images/illustrations/';
+const RAW_STRETCH_IMAGE_PATH = 'images/stretches/';
 
 // Emoji mapping for common cause categories
 function getCauseEmoji(cause) {
@@ -155,7 +157,7 @@ const muscleData = {
             'Poor upper-back mobility'
         ],
         stretches: [
-            { name: 'Thoracic Extension', duration: '30 sec per spot', description: 'Foam roller under mid-back. Support head, extend gently.', image: 'thoracic-extension' },
+            { name: 'Thoracic Extension', duration: '30 sec per spot', description: 'Foam roller under mid-back. Support head, extend gently.', image: 'thoracic-foam-roll' },
             { name: 'Open Book Stretch', duration: '30 sec each side', description: 'Rotate upper body open to improve thoracic mobility.', image: 'open-book-stretch' },
             { name: "Child's Pose", duration: '45-60 sec', description: 'Sink hips back and breathe into mid-back.', image: 'childs-pose' }
         ]
@@ -402,7 +404,7 @@ const muscleData = {
     },
     'upper-back': {
         name: 'Upper Back',
-        location: 'Rhomboids and middle trapezius between shoulder blades',
+        location: 'Over the shoulder blades - infraspinatus, teres and mid trapezius',
         causes: [
             'Rounded shoulder posture',
             'Reaching forward at desk',
@@ -427,7 +429,7 @@ const muscleData = {
             'Stress and shallow breathing'
         ],
         stretches: [
-            { name: 'Thoracic Extension', duration: '30 sec per spot', description: 'Place foam roller under mid-back. Support head, extend over roller.', image: 'thoracic-extension' },
+            { name: 'Thoracic Extension', duration: '30 sec per spot', description: 'Place foam roller under mid-back. Support head, extend over roller.', image: 'thoracic-foam-roll' },
             { name: 'Open Book Stretch', duration: '30 sec each side', description: 'Lie on side with knees bent. Rotate top arm and upper body to open.', image: 'open-book-stretch' },
             { name: 'Child\'s Pose', duration: '30-45 sec', description: 'Kneel and sit back on heels, stretch arms forward on floor.', image: 'childs-pose' }
         ]
@@ -640,7 +642,7 @@ let currentView = 'front';
 let selectedMuscle = null;
 
 // DOM Elements (assigned on init)
-let frontBtn, backBtn, frontView, backView, infoPanel;
+let frontBtn, backBtn, frontView, backView, infoPanel, muscleLabel;
 
 /**
  * Initialize UI bindings once DOM is ready.
@@ -652,11 +654,15 @@ function initUI() {
     frontView = document.getElementById('frontView');
     backView = document.getElementById('backView');
     infoPanel = document.getElementById('infoPanel');
+    muscleLabel = document.getElementById('muscleLabel');
 
-    if (!frontBtn || !backBtn || !frontView || !backView || !infoPanel) {
+    if (!frontBtn || !backBtn || !frontView || !backView || !infoPanel || !muscleLabel) {
         console.error('Stretch Helper init failed: missing required DOM elements.');
         return;
     }
+
+    frontView.innerHTML = renderBodyMap('front', muscleName);
+    backView.innerHTML = renderBodyMap('back', muscleName);
 
     // Toggle between front and back view
     frontBtn.addEventListener('click', () => {
@@ -667,7 +673,7 @@ function initUI() {
             frontView.classList.remove('hidden');
             backView.classList.add('hidden');
             clearSelection();
-            resetInfoPanel();
+            showEmptyPanel();
         }
     });
 
@@ -679,29 +685,29 @@ function initUI() {
             backView.classList.remove('hidden');
             frontView.classList.add('hidden');
             clearSelection();
-            resetInfoPanel();
+            showEmptyPanel();
         }
     });
 
-    // Make SVG regions keyboard-focusable (optional)
-    document.querySelectorAll('.muscle-group').forEach(el => {
-        if (!el.getAttribute('tabindex')) el.setAttribute('tabindex', '0');
-        if (!el.getAttribute('role')) el.setAttribute('role', 'button');
-        if (!el.getAttribute('aria-label') && el.dataset?.muscle) {
-            el.setAttribute('aria-label', el.dataset.muscle);
-        }
+    [frontView, backView].forEach(view => {
+        view.addEventListener('click', handleMuscleClick);
+        view.addEventListener('pointerover', e => {
+            // Touch has no hover; the label follows the selection instead.
+            if (e.pointerType !== 'touch') updateMuscleLabel(e.target.closest('.muscle-group'));
+        });
+        view.addEventListener('pointerleave', () => updateMuscleLabel());
+        view.addEventListener('focusin', e => updateMuscleLabel(e.target.closest('.muscle-group')));
+        view.addEventListener('focusout', () => updateMuscleLabel());
     });
-
-    // Global delegated handlers for SVG regions
-    document.addEventListener('click', handleMuscleClick);
     document.addEventListener('keydown', (e) => {
         const isActivationKey = (e.key === 'Enter' || e.key === ' ');
         if (!isActivationKey) return;
         const target = e.target && e.target.closest ? e.target.closest('.muscle-group') : null;
         if (!target) return;
         e.preventDefault();
-        handleMuscleClick({ target });
+        selectMuscle(target.dataset.muscle);
     });
+    updateMuscleLabel();
 }
 
 if (document.readyState === 'loading') {
@@ -716,6 +722,17 @@ function clearSelection() {
         el.classList.remove('selected');
     });
     selectedMuscle = null;
+    updateMuscleLabel();
+}
+
+function muscleName(muscleId) {
+    return muscleData[muscleId].name;
+}
+
+// Show the hovered/focused muscle, falling back to the selected one.
+function updateMuscleLabel(group) {
+    const muscleId = group ? group.dataset.muscle : selectedMuscle;
+    muscleLabel.textContent = muscleId ? muscleName(muscleId) : 'Hover or tap a muscle';
 }
 
 // Show empty panel state
@@ -736,23 +753,15 @@ function getStretchImageHTML(imageId, stretchName) {
     return `
         <img src="${imagePath}"
              alt="${stretchName}"
-             onerror="this.parentElement.innerHTML='<div class=\\'stretch-placeholder\\'><svg viewBox=\\'0 0 24 24\\' fill=\\'none\\' stroke=\\'currentColor\\' stroke-width=\\'1.5\\'><rect x=\\'3\\' y=\\'3\\' width=\\'18\\' height=\\'18\\' rx=\\'2\\'/><circle cx=\\'8.5\\' cy=\\'8.5\\' r=\\'1.5\\'/><path d=\\'m21 15-5-5L5 21\\'/></svg><span>${imageId}.png</span></div>'">
+             loading="lazy"
+             onerror="if (!this.dataset.raw) { this.dataset.raw = 1; this.src = '${RAW_STRETCH_IMAGE_PATH}${imageId}.png'; return; }
+                 this.parentElement.innerHTML='<div class=\\'stretch-placeholder\\'><svg viewBox=\\'0 0 24 24\\' fill=\\'none\\' stroke=\\'currentColor\\' stroke-width=\\'1.5\\'><rect x=\\'3\\' y=\\'3\\' width=\\'18\\' height=\\'18\\' rx=\\'2\\'/><circle cx=\\'8.5\\' cy=\\'8.5\\' r=\\'1.5\\'/><path d=\\'m21 15-5-5L5 21\\'/></svg><span>${imageId}.png</span></div>'">
     `;
 }
 
 // Display muscle information
-function normalizeMuscleId(muscleId) {
-    if (!muscleId) return muscleId;
-    if (muscleId === 'glute-max') return 'glutes';
-    if (muscleId.startsWith('glute-medius')) return 'glute-medius';
-    if (muscleId === 'lower-back') return 'lumbar-erectors';
-    if (muscleId.startsWith('ql-')) return 'ql';
-    return muscleId;
-}
-
 function showMuscleInfo(muscleId) {
-    const normalizedId = normalizeMuscleId(muscleId);
-    const data = muscleData[normalizedId];
+    const data = muscleData[muscleId];
     if (!data) return;
 
     infoPanel.classList.remove('empty');
@@ -815,7 +824,7 @@ function showMuscleInfo(muscleId) {
         </div>
 
         ${(() => {
-            const exercises = exerciseData[normalizedId] || [];
+            const exercises = exerciseData[muscleId] || [];
             if (exercises.length === 0) return '';
             const exercisesHTML = exercises.map(e => `
                 <a href="${e.youtube}" target="_blank" rel="noopener noreferrer" class="exercise-link">
@@ -843,26 +852,34 @@ function showMuscleInfo(muscleId) {
     `;
 }
 
-// Handle muscle clicks
-function handleMuscleClick(e) {
-    const muscleGroup = e.target.closest('.muscle-group');
-    if (!muscleGroup) return;
+// The muscle at a click, or the closest one within a few pixels: a tap that lands
+// on the thin gap between two muscles should still count.
+const TAP_SLOP_PX = [3, 6, 9];
 
-    const muscleId = muscleGroup.dataset.muscle;
-
-    // Clear previous selection
-    clearSelection();
-
-    // Select all muscle groups with same data-muscle value
-    document.querySelectorAll(`[data-muscle="${muscleId}"]`).forEach(el => {
-        el.classList.add('selected');
-    });
-    selectedMuscle = muscleId;
-
-    // Show info
-    showMuscleInfo(muscleId);
+function muscleAt(e) {
+    const direct = e.target.closest('.muscle-group');
+    if (direct) return direct;
+    for (const radius of TAP_SLOP_PX) {
+        for (let angle = 0; angle < 360; angle += 45) {
+            const rad = angle * Math.PI / 180;
+            const el = document.elementFromPoint(
+                e.clientX + radius * Math.cos(rad), e.clientY + radius * Math.sin(rad));
+            const group = el && el.closest('.muscle-group');
+            if (group) return group;
+        }
+    }
+    return null;
 }
 
-// Add click handlers to both views
-frontView.addEventListener('click', handleMuscleClick);
-backView.addEventListener('click', handleMuscleClick);
+function handleMuscleClick(e) {
+    const group = muscleAt(e);
+    if (group) selectMuscle(group.dataset.muscle);
+}
+
+function selectMuscle(muscleId) {
+    clearSelection();
+    selectedMuscle = muscleId;
+    document.querySelectorAll(`[data-muscle="${muscleId}"]`).forEach(el => el.classList.add('selected'));
+    updateMuscleLabel();
+    showMuscleInfo(muscleId);
+}
