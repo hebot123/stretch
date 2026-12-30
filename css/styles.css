@@ -1,3 +1,11 @@
+/* Figure palette - shared with tools/normalize_stretches.py */
+:root {
+    --figure-ink: #2f3a45;
+    --figure-blue: #bcd5ea;
+    --figure-blue-hover: #7fb2de;
+    --figure-selected: #f08a73;
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -76,62 +84,77 @@ header p {
     color: white;
 }
 
-.body-diagram {
+.body-card {
     background: white;
     border-radius: 24px;
-    padding: 0.5rem;
+    padding: 1.25rem 1rem 0.75rem;
     box-shadow: 0 20px 60px rgba(0,0,0,0.15);
-    overflow: hidden;
+    width: 100%;
 }
 
 .body-diagram.hidden {
     display: none;
 }
 
-/* Anatomy image container */
-.anatomy-image-container {
-    position: relative;
-    width: 350px;
-    aspect-ratio: 2 / 3;
-    height: auto;
-    overflow: hidden;
-}
-
-.anatomy-img {
+.body-map {
+    display: block;
+    margin: 0 auto;
     width: 100%;
-    height: 100%;
-    object-fit: contain;
+    height: calc(100vh - 290px);
+    min-height: 620px;
+    max-height: 860px;
+    touch-action: manipulation;
 }
 
-/* Clickable SVG overlay */
-.click-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 10;
+/* Line work - same ink and flat blue as the stretch illustrations */
+.body-line {
+    fill: none;
+    stroke: var(--figure-ink);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
 }
 
-/* Muscle Group Styling */
+.body-skin {
+    fill: white;
+}
+
+/* Muscles: the visible shape is the click target */
 .muscle-group {
-    fill: rgba(231, 76, 60, 0);
-    stroke: rgba(231, 76, 60, 0);
-    stroke-width: 0.5;
     cursor: pointer;
-    transition: all 0.25s ease;
-    pointer-events: all;
+    outline: none;
 }
 
-.muscle-group:hover {
-    fill: rgba(231, 76, 60, 0.35);
-    stroke: rgba(231, 76, 60, 0.8);
+.muscle-group path {
+    fill: var(--figure-blue);
+    stroke: var(--figure-ink);
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+    transition: fill 0.15s ease;
 }
 
-.muscle-group.selected {
-    fill: rgba(231, 76, 60, 0.5);
-    stroke: #c0392b;
-    stroke-width: 1;
+.muscle-group:hover path,
+.muscle-group:focus-visible path {
+    fill: var(--figure-blue-hover);
+}
+
+.muscle-group:focus-visible path {
+    stroke-width: 3;
+}
+
+.muscle-group.selected path {
+    fill: var(--figure-selected);
+}
+
+/* Names the muscle under the pointer, so you know what a click will pick */
+.muscle-label {
+    min-height: 1.5rem;
+    margin-top: 0.5rem;
+    text-align: center;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #2c3e50;
 }
 
 /* Info Panel */
@@ -257,7 +280,7 @@ header p {
 /* Stretch Cards */
 .stretches-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 1.5rem;
 }
 
@@ -276,8 +299,9 @@ header p {
 }
 
 .stretch-image {
-    background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
-    height: 180px;
+    background: white;
+    border-bottom: 1px solid #eef1f4;
+    aspect-ratio: 4 / 3;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -443,12 +467,6 @@ header p {
         max-height: none;
         width: 100%;
     }
-
-    .anatomy-image-container {
-        width: 300px;
-        aspect-ratio: 2 / 3;
-        height: auto;
-    }
 }
 
 @media (max-width: 600px) {
@@ -468,10 +486,5 @@ header p {
 
     .causes-list {
         grid-template-columns: 1fr;
-    }
-
-    .anatomy-image-container {
-        width: 260px;
-        height: 430px;
     }
 }
